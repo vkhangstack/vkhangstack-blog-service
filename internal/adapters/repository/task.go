@@ -29,6 +29,30 @@ func (u *DB) GetTaskByID(ctx context.Context, id string) (*domain.Task, error) {
 	return task, err
 }
 
+// GetTaskByOwner returns the task only if ownerID created it.
+func (u *DB) GetTaskByOwner(ctx context.Context, ownerID, id string) (*domain.Task, error) {
+	return u.findTask(ctx, id, "t.created_by = ?", ownerID)
+}
+
+// GetTaskVisibleTo returns the task only if userID created it or is assigned to it.
+func (u *DB) GetTaskVisibleTo(ctx context.Context, userID, id string) (*domain.Task, error) {
+	return u.findTask(ctx, id, taskVisibleTo, userID, userID)
+}
+
+const taskVisibleTo = "(t.created_by = ? OR t.assignee_id = ?)"
+
+func (u *DB) findTask(ctx context.Context, id, condition string, args ...interface{}) (*domain.Task, error) {
+	task := &domain.Task{}
+	err := u.db.NewSelect().Model(task).Where("t.id = ?", id).Where(condition, args...).Limit(1).Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errors.New("task not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get task: %w", err)
+	}
+	return task, nil
+}
+
 func (u *DB) GetTaskByTaskID(ctx context.Context, taskID string) (*domain.Task, error) {
 	task := &domain.Task{}
 	err := u.db.NewSelect().Model(task).Where("t.task_id = ?", taskID).Limit(1).Scan(ctx)
@@ -69,6 +93,9 @@ func (u *DB) ListTasks(ctx context.Context, filter domain.TaskFilter) ([]*domain
 	if filter.Priority != "" {
 		query = query.Where("t.priority = ?", filter.Priority)
 	}
+	if filter.VisibleTo != "" {
+		query = query.Where(taskVisibleTo, filter.VisibleTo, filter.VisibleTo)
+	}
 	if filter.CreatedBy != "" {
 		query = query.Where("t.created_by = ?", filter.CreatedBy)
 	}
@@ -104,6 +131,9 @@ func (u *DB) ListTasksCursor(ctx context.Context, filter domain.TaskFilter, curs
 	}
 	if filter.Priority != "" {
 		query = query.Where("t.priority = ?", filter.Priority)
+	}
+	if filter.VisibleTo != "" {
+		query = query.Where(taskVisibleTo, filter.VisibleTo, filter.VisibleTo)
 	}
 	if filter.CreatedBy != "" {
 		query = query.Where("t.created_by = ?", filter.CreatedBy)
@@ -145,16 +175,16 @@ func (u *DB) ListAllTasks(ctx context.Context) ([]*domain.Task, error) {
 	return tasks, nil
 }
 
-func (u *DB) CountTasksByStatus(ctx context.Context, status domain.TaskStatus) (int, error) {
-	count, err := u.db.NewSelect().Model((*domain.Task)(nil)).Where("status = ?", status).Count(ctx)
+func (u *DB) CountTasksByStatus(ctx context.Context, ownerID string, status domain.TaskStatus) (int, error) {
+	count, err := u.db.NewSelect().Model((*domain.Task)(nil)).Where("status = ? AND created_by = ?", status, ownerID).Count(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count tasks: %v", err)
 	}
 	return count, nil
 }
 
-func (u *DB) CountTasksByPriority(ctx context.Context, priority domain.TaskPriority) (int, error) {
-	count, err := u.db.NewSelect().Model((*domain.Task)(nil)).Where("priority = ?", priority).Count(ctx)
+func (u *DB) CountTasksByPriority(ctx context.Context, ownerID string, priority domain.TaskPriority) (int, error) {
+	count, err := u.db.NewSelect().Model((*domain.Task)(nil)).Where("priority = ? AND created_by = ?", priority, ownerID).Count(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count tasks: %v", err)
 	}

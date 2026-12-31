@@ -33,11 +33,21 @@ func (s *BlogPostService) CreatePost(ctx context.Context, authorID string, req d
 		AuthorID:      authorID,
 		LexicalState:  req.LexicalState,
 	}
-	if post.Status == domain.PostStatusPublished {
-		now := time.Now()
-		post.PublishedAt = &now
-	}
+	post.PublishedAt = resolvePublishedAt(post.Status, req.PublishedAt, nil)
 	return s.repo.CreatePost(ctx, post, req.TagIDs)
+}
+
+// resolvePublishedAt prefers the requested date, then the stored one, and stamps
+// the current time the first time a post is published without either.
+func resolvePublishedAt(status domain.PostStatus, requested, existing *time.Time) *time.Time {
+	if requested != nil {
+		return requested
+	}
+	if existing == nil && status == domain.PostStatusPublished {
+		now := time.Now()
+		return &now
+	}
+	return existing
 }
 
 func (s *BlogPostService) GetPost(ctx context.Context, id string) (*domain.BlogPost, error) {
@@ -48,6 +58,12 @@ func (s *BlogPostService) GetPostBySlug(ctx context.Context, slug string) (*doma
 	post, err := s.repo.GetPostBySlug(ctx, slug)
 	if err != nil {
 		return nil, err
+	}
+	// Public endpoint: never expose drafts, archived or restricted posts.
+	if post.Status != domain.PostStatusPublished ||
+		post.Visibility == domain.PostVisibilityPrivate ||
+		post.Visibility == domain.PostVisibilityMembers {
+		return nil, domain.ErrBlogPostNotFound
 	}
 	_ = s.repo.IncrementViewCount(post.ID)
 	return &domain.BlogPostBySlugResponse{
@@ -64,6 +80,10 @@ func (s *BlogPostService) GetPostBySlug(ctx context.Context, slug string) (*doma
 		Type:          post.Type,
 		Visibility:    post.Visibility,
 		Locale:        post.Locale,
+		Tags:          post.Tags,
+		PublishedAt:   post.PublishedAt,
+		CreatedAt:     post.CreatedAt,
+		UpdatedAt:     post.UpdatedAt,
 	}, nil
 }
 
@@ -110,12 +130,14 @@ func (s *BlogPostService) UpdatePost(ctx context.Context, id string, req domain.
 	if req.Status != nil {
 		existing.Status = *req.Status
 	}
+	existing.PublishedAt = resolvePublishedAt(existing.Status, req.PublishedAt, existing.PublishedAt)
 	if req.ScheduledAt != nil {
 		existing.ScheduledAt = req.ScheduledAt
 	}
 	if req.LexicalState != nil {
 		existing.LexicalState = req.LexicalState
 	}
+	existing.UpdatedAt = time.Now()
 	return s.repo.UpdatePost(ctx, *existing, req.TagIDs)
 }
 

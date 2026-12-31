@@ -57,12 +57,12 @@ func (s *TaskService) CreateTask(ctx context.Context, authorID string, req domai
 	return created, nil
 }
 
-func (s *TaskService) GetTask(ctx context.Context, id string) (*domain.Task, error) {
+func (s *TaskService) GetTask(ctx context.Context, userID, id string) (*domain.Task, error) {
 	if id == "" {
 		return nil, errors.New("task id is required")
 	}
 
-	task, err := s.repo.GetTaskByID(ctx, id)
+	task, err := s.repo.GetTaskVisibleTo(ctx, userID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -70,12 +70,12 @@ func (s *TaskService) GetTask(ctx context.Context, id string) (*domain.Task, err
 	return task, nil
 }
 
-func (s *TaskService) UpdateTask(ctx context.Context, id string, req domain.UpdateTaskRequest) (*domain.Task, error) {
+func (s *TaskService) UpdateTask(ctx context.Context, ownerID, id string, req domain.UpdateTaskRequest) (*domain.Task, error) {
 	if id == "" {
 		return nil, errors.New("task id is required")
 	}
 
-	existing, err := s.repo.GetTaskByID(ctx, id)
+	existing, err := s.repo.GetTaskByOwner(ctx, ownerID, id)
 	if err != nil {
 		return nil, fmt.Errorf("task not found: %v", err)
 	}
@@ -117,9 +117,13 @@ func (s *TaskService) UpdateTask(ctx context.Context, id string, req domain.Upda
 	return updated, nil
 }
 
-func (s *TaskService) DeleteTask(ctx context.Context, id string) error {
+func (s *TaskService) DeleteTask(ctx context.Context, ownerID, id string) error {
 	if id == "" {
 		return errors.New("task id is required")
+	}
+
+	if _, err := s.repo.GetTaskByOwner(ctx, ownerID, id); err != nil {
+		return err
 	}
 
 	err := s.repo.DeleteTask(ctx, id)
@@ -161,13 +165,13 @@ func (s *TaskService) ListAllTasks(ctx context.Context) ([]*domain.Task, error) 
 	return tasks, nil
 }
 
-func (s *TaskService) GetTaskStatistics(ctx context.Context) (map[string]interface{}, error) {
+func (s *TaskService) GetTaskStatistics(ctx context.Context, ownerID string) (map[string]interface{}, error) {
 	stats := make(map[string]interface{})
 
-	todoCount, _ := s.repo.CountTasksByStatus(ctx, domain.TaskStatusTodo)
-	inProgressCount, _ := s.repo.CountTasksByStatus(ctx, domain.TaskStatusInProgress)
-	doneCount, _ := s.repo.CountTasksByStatus(ctx, domain.TaskStatusDone)
-	cancelledCount, _ := s.repo.CountTasksByStatus(ctx, domain.TaskStatusCancelled)
+	todoCount, _ := s.repo.CountTasksByStatus(ctx, ownerID, domain.TaskStatusTodo)
+	inProgressCount, _ := s.repo.CountTasksByStatus(ctx, ownerID, domain.TaskStatusInProgress)
+	doneCount, _ := s.repo.CountTasksByStatus(ctx, ownerID, domain.TaskStatusDone)
+	cancelledCount, _ := s.repo.CountTasksByStatus(ctx, ownerID, domain.TaskStatusCancelled)
 
 	stats["by_status"] = map[string]int{
 		"todo":        todoCount,
@@ -176,8 +180,8 @@ func (s *TaskService) GetTaskStatistics(ctx context.Context) (map[string]interfa
 		"cancelled":   cancelledCount,
 	}
 
-	highCount, _ := s.repo.CountTasksByPriority(ctx, domain.TaskPriorityHigh)
-	criticalCount, _ := s.repo.CountTasksByPriority(ctx, domain.TaskPriorityCritical)
+	highCount, _ := s.repo.CountTasksByPriority(ctx, ownerID, domain.TaskPriorityHigh)
+	criticalCount, _ := s.repo.CountTasksByPriority(ctx, ownerID, domain.TaskPriorityCritical)
 
 	stats["by_priority"] = map[string]int{
 		"high":     highCount,

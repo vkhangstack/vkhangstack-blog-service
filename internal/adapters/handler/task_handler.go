@@ -58,7 +58,13 @@ func (h *TaskHandler) GetTask(ctx *gin.Context) {
 		HandleError(ctx, domain.ErrorCodePayloadBadRequest, nil, err.Error())
 		return
 	}
-	task, err := h.svc.GetTask(ctx, id)
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("GetTask: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	task, err := h.svc.GetTask(ctx, userID, id)
 	if err != nil {
 		logger.Log.WithError(err).Error("GetTask: Failed to get task")
 		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, "Failed to get task")
@@ -80,7 +86,7 @@ func (h *TaskHandler) ListTasks(ctx *gin.Context) {
 		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
 		return
 	}
-	filter.CreatedBy = userID
+	filter.VisibleTo = userID
 
 	if filter.Page <= 0 {
 		filter.Page = 1
@@ -125,7 +131,7 @@ func (h *TaskHandler) ListTasksCursor(ctx *gin.Context) {
 		return
 	}
 
-	filter.CreatedBy = userID
+	filter.VisibleTo = userID
 
 	tasks, nextCursor, total, err := h.svc.ListTasksCursor(ctx, filter, cursor, limit)
 	if err != nil {
@@ -157,7 +163,13 @@ func (h *TaskHandler) UpdateTask(ctx *gin.Context) {
 		HandleError(ctx, domain.ErrorCodePayloadBadRequest, validate.FormatValidationError(err), "Invalid request payload")
 		return
 	}
-	task, err := h.svc.UpdateTask(ctx, id, req)
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("UpdateTask: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	task, err := h.svc.UpdateTask(ctx, userID, id, req)
 	if err != nil {
 		logger.Log.WithError(err).Error("UpdateTask: Failed to update task")
 		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, "Failed to update task")
@@ -179,7 +191,13 @@ func (h *TaskHandler) DeleteTask(ctx *gin.Context) {
 		HandleError(ctx, domain.ErrorCodePayloadBadRequest, nil, err.Error())
 		return
 	}
-	if err := h.svc.DeleteTask(ctx, id); err != nil {
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("DeleteTask: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	if err := h.svc.DeleteTask(ctx, userID, id); err != nil {
 		logger.Log.WithError(err).Error("DeleteTask: Failed to delete task")
 		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, "Failed to delete task")
 		return
@@ -194,7 +212,13 @@ func (h *TaskHandler) DeleteTask(ctx *gin.Context) {
 
 // GetTaskStatistics handles GET /v1/cms/tasks/statistics
 func (h *TaskHandler) GetTaskStatistics(ctx *gin.Context) {
-	stats, err := h.svc.GetTaskStatistics(ctx)
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("GetTaskStatistics: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	stats, err := h.svc.GetTaskStatistics(ctx, userID)
 	if err != nil {
 		logger.Log.WithError(err).Error("GetTaskStatistics: Failed to get task statistics")
 		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, "Failed to get task statistics")
@@ -222,7 +246,13 @@ func (h *TaskHandler) SearchTasks(ctx *gin.Context) {
 		limit = 10
 	}
 
-	tasks, err := h.searchEngineSvc.Search(string(domain.SearchEngineIndexNameTasks), query, limit)
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("SearchTasks: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	tasks, err := h.searchEngineSvc.SearchVisibleTo(string(domain.SearchEngineIndexNameTasks), userID, query, limit)
 	if err != nil {
 		logger.Log.WithError(err).Error("SearchTasks: Failed to search tasks")
 		HandleSuccess(ctx, []interface{}{}, "Empty task")

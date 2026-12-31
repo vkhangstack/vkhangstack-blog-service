@@ -3,6 +3,7 @@ package services
 import (
 	"encoding/json"
 
+	"github.com/meilisearch/meilisearch-go"
 	"github.com/vkhangstack/hexagonal-architecture/internal/adapters/meili"
 )
 
@@ -29,8 +30,21 @@ func (s *SearchEngineService) Search(indexName string, query string, limit int) 
 	if err != nil {
 		return nil, err
 	}
-	res := make([]map[string]interface{}, 0, len(task.Hits))
-	for _, hit := range task.Hits {
+	return decodeHits(task.Hits), nil
+}
+
+// SearchVisibleTo only returns documents userID created or is assigned to.
+func (s *SearchEngineService) SearchVisibleTo(indexName, userID, query string, limit int) ([]map[string]interface{}, error) {
+	response, err := s.engine.SearchVisibleTo(indexName, userID, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	return decodeHits(response.Hits), nil
+}
+
+func decodeHits(hits meilisearch.Hits) []map[string]interface{} {
+	res := make([]map[string]interface{}, 0, len(hits))
+	for _, hit := range hits {
 		m := make(map[string]interface{})
 		for key, raw := range hit {
 			var v interface{}
@@ -43,7 +57,7 @@ func (s *SearchEngineService) Search(indexName string, query string, limit int) 
 		res = append(res, m)
 	}
 
-	return res, nil
+	return res
 }
 
 func (s *SearchEngineService) DeleteDocument(indexName string, documentID string) error {

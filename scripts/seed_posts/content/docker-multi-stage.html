@@ -1,0 +1,8 @@
+<p>Multi-stage build tách môi trường biên dịch khỏi image chạy thật, nên image cuối nhỏ hơn và ít thành phần thừa hơn.</p><pre><code class="language-dockerfile">FROM golang:1.27-alpine AS builder
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 go build -o /app ./cmd
+
+FROM alpine
+COPY --from=builder /app /app
+ENTRYPOINT ["/app"]</code></pre><h2>Danh sách kiểm tra</h2><ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>Có tệp .dockerignore</p></div></li><li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>Chạy bằng người dùng không phải root</p></div></li></ul>

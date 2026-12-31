@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -145,6 +146,30 @@ func (a *AccountService) ListAccounts(ctx context.Context) ([]domain.AccountResp
 		}
 		out = append(out, toAccountResponse(acc))
 	}
+	return out, nil
+}
+
+// ListAssignees returns the active accounts a task can be assigned to, by name.
+func (a *AccountService) ListAssignees(ctx context.Context) ([]domain.AssigneeResponse, error) {
+	accounts, err := a.repo.ListAccounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.AssigneeResponse, 0, len(accounts))
+	for _, acc := range accounts {
+		if isRootAccount(acc) || acc.Status != string(domain.AccountStatusActive) {
+			continue
+		}
+		name := strings.TrimSpace(acc.FirstName + " " + acc.LastName)
+		if name == "" {
+			// A username can be an email address, which must not be exposed here.
+			name = strings.SplitN(acc.Username, "@", 2)[0]
+		}
+		out = append(out, domain.AssigneeResponse{ID: acc.ID, Name: name})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+	})
 	return out, nil
 }
 

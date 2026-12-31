@@ -31,6 +31,7 @@ var allNavGroups = []navGroupDef{
 				Icon:  "layout",
 				Children: []navItemDef{
 					{Title: "Posts", URL: "/cms/posts", Icon: "file-text", Resource: "cms/posts"},
+					{Title: "Text Feed", URL: "/cms/text-feeds", Icon: "news", Resource: "cms/text-feeds"},
 					{Title: "Categories", URL: "/cms/categories", Icon: "folder", Resource: "cms/categories"},
 					{Title: "Tags", URL: "/cms/tags", Icon: "tag", Resource: "cms/tags"},
 				},
@@ -53,6 +54,7 @@ var allNavGroups = []navGroupDef{
 		Title: "Communication",
 		Items: []navItemDef{
 			{Title: "Chats", URL: "/chats", Icon: "message-square", Resource: "chats"},
+			{Title: "AI English Chat", URL: "/ai-chat", Icon: "robot", Resource: "ai-chat"},
 		},
 	},
 	{

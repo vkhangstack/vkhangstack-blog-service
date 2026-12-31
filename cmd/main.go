@@ -22,6 +22,7 @@ import (
 	"github.com/vkhangstack/hexagonal-architecture/internal/adapters/snowflake"
 	"github.com/vkhangstack/hexagonal-architecture/internal/adapters/zalobot"
 	"github.com/vkhangstack/hexagonal-architecture/internal/config"
+	"github.com/vkhangstack/hexagonal-architecture/internal/core/domain"
 	"github.com/vkhangstack/hexagonal-architecture/internal/core/services"
 	"github.com/vkhangstack/hexagonal-architecture/internal/logger"
 	"github.com/vkhangstack/hexagonal-architecture/internal/migrations"
@@ -34,6 +35,7 @@ var (
 	firebaseService     *services.FirebaseService
 	blogCategoryService *services.BlogCategoryService
 	blogPostService     *services.BlogPostService
+	textFeedService     *services.TextFeedService
 	tagService          *services.TagService
 	taskService         *services.TaskService
 )
@@ -101,6 +103,10 @@ func main() {
 	if err != nil {
 		logger.Log.WithError(err).Fatal("failed to initialize Meilisearch adapter")
 	}
+	// Task search returns nothing until this is applied.
+	if _, err := searchEngineAdapter.EnableVisibilityFilter(string(domain.SearchEngineIndexNameTasks)); err != nil {
+		logger.Log.WithError(err).Error("failed to make tasks filterable by user in Meilisearch")
+	}
 
 	zaloBotAdapter, err := zalobot.NewZaloBotAdapter(zalobot.ZaloBotConfig{
 		Token:         cfg.ZaloBot.Token,
@@ -121,12 +127,18 @@ func main() {
 		logger.Log.WithError(err).Fatal("failed to initialize AI adapters")
 	}
 
+	englishTutor, err := aiAdapters.NewEnglishTutor(cfg.AI)
+	if err != nil {
+		logger.Log.WithError(err).Fatal("failed to initialize AI adapters")
+	}
+
 	msgService = services.NewMessengerService(store)
 	customerService = services.NewCustomerService(store)
 	firebaseService = services.NewFirebaseService(store)
 	accountService = services.NewAccountService(store)
 	blogCategoryService = services.NewBlogCategoryService(store)
 	blogPostService = services.NewBlogPostService(store)
+	textFeedService = services.NewTextFeedService(store)
 	tagService = services.NewTagService(store)
 	taskService = services.NewTaskService(store)
 	uploadService := services.NewUploadService(storageAdapter)
@@ -135,6 +147,8 @@ func main() {
 	noteService := services.NewNoteService(store)
 	quizService := services.NewQuizService(store, quizGenerator)
 	flashcardService := services.NewFlashcardService(store, flashcardGenerator)
+	// Per user: 10 messages in a burst, then one every 5 seconds
+	aiChatService := services.NewAIChatService(store, englishTutor, services.NewRateLimiter(10, 0.2))
 	drawingService := services.NewDrawingService(store)
 	timetableService := services.NewTimetableService(store)
 	notificationService := services.NewNotificationService(store)
@@ -153,7 +167,7 @@ func main() {
 	}
 
 	InitRoutes(msgService, customerService, accountService, firebaseService,
-		blogCategoryService, blogPostService, tagService, taskService, uploadService,
+		blogCategoryService, blogPostService, textFeedService, tagService, taskService, uploadService,
 		rateLimiter, searchEngineService, noteService, quizService, flashcardService, drawingService, timetableService,
-		notificationService, notificationSettingService, chatService, zaloBotAdapter, authzAdapter)
+		notificationService, notificationSettingService, chatService, aiChatService, zaloBotAdapter, authzAdapter)
 }

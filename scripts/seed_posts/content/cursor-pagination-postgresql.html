@@ -1,0 +1,5 @@
+<p>Phân trang bằng <code>OFFSET</code> chậm dần khi người dùng đi xa hơn, vì cơ sở dữ liệu vẫn phải đọc rồi bỏ qua các dòng phía trước.</p><h2>Dùng con trỏ thay thế</h2><pre><code class="language-sql">SELECT id, title
+FROM blog_posts
+WHERE (created_at, id) &lt; ($1, $2)
+ORDER BY created_at DESC, id DESC
+LIMIT 20;</code></pre><p>Khi có chỉ mục phù hợp, số dòng cần đọc gần như không phụ thuộc vào vị trí trang.</p><h3>Đánh đổi</h3><ol><li><p>Không nhảy thẳng tới một trang bất kỳ được.</p></li><li><p>Thứ tự sắp xếp phải là duy nhất, nên cần thêm <code>id</code>.</p></li></ol>

@@ -39,7 +39,7 @@ services:
       timeout: 3s
       retries: 5
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.1.0
     environment:
       - RUSTFS_SERVER_DOMAINS=localhost
       - RUSTFS_CONSOLE_ENABLE=true
@@ -78,29 +78,9 @@ services:
     container_name: cms_app
     restart: unless-stopped
     ports:
-      - "8000:8000"
-    environment:
-      # Database configuration
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
-      DB_NAME: ${DB_NAME:-hexagonal_db}
-
-      # Redis configuration
-      CACHE_URI: redis:6379
-      CACHE_PASSWORD: ${CACHE_PASSWORD:-redis123}
-
-      # Application configuration
-      GIN_MODE: ${GIN_MODE:-release}
-
-      # Firebase configuration (if needed)
-      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
-      FIREBASE_CREDENTIALS: ${FIREBASE_CREDENTIALS:-}
-
-      # Stripe configuration (if needed)
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      - "8080:8080"
+    env_file:
+      - .env
     depends_on:
       postgres:
         condition: service_healthy

@@ -99,6 +99,8 @@ type AccountService interface {
 	LoginAccount(ctx context.Context, username, password string) (*domain.LoginResponse, error)
 	ProfileAccount(ctx context.Context, userID string) (*domain.Account, error)
 	ListAccounts(ctx context.Context) ([]domain.AccountResponse, error)
+	// ListAssignees returns the active accounts a task can be assigned to.
+	ListAssignees(ctx context.Context) ([]domain.AssigneeResponse, error)
 	GetAccount(ctx context.Context, id string) (*domain.AccountResponse, error)
 	// actorIsRoot lets the root superadmin assign the root role to another account;
 	// everyone else is blocked from ever granting root.
@@ -203,14 +205,18 @@ type RateLimiter interface {
 type TaskRepository interface {
 	CreateTask(ctx context.Context, task domain.Task) (*domain.Task, error)
 	GetTaskByID(ctx context.Context, id string) (*domain.Task, error)
+	// GetTaskByOwner returns the task only if ownerID created it.
+	GetTaskByOwner(ctx context.Context, ownerID, id string) (*domain.Task, error)
+	// GetTaskVisibleTo returns the task only if userID created it or is assigned to it.
+	GetTaskVisibleTo(ctx context.Context, userID, id string) (*domain.Task, error)
 	GetTaskByTaskID(ctx context.Context, taskID string) (*domain.Task, error)
 	UpdateTask(ctx context.Context, id string, updates domain.Task) (*domain.Task, error)
 	DeleteTask(ctx context.Context, id string) error
 	ListTasks(ctx context.Context, filter domain.TaskFilter) ([]*domain.Task, int, error)
 	ListTasksCursor(ctx context.Context, filter domain.TaskFilter, cursor string, limit int) ([]*domain.Task, *string, int, error)
 	ListAllTasks(ctx context.Context) ([]*domain.Task, error)
-	CountTasksByStatus(ctx context.Context, status domain.TaskStatus) (int, error)
-	CountTasksByPriority(ctx context.Context, priority domain.TaskPriority) (int, error)
+	CountTasksByStatus(ctx context.Context, ownerID string, status domain.TaskStatus) (int, error)
+	CountTasksByPriority(ctx context.Context, ownerID string, priority domain.TaskPriority) (int, error)
 	GetCount(ctx context.Context) (int, error)
 	// ListDueReminderTasks returns tasks with notice enabled whose reminder_at has passed
 	// (reminder_at <= before) and hasn't been cleared yet.
@@ -219,13 +225,13 @@ type TaskRepository interface {
 
 type TaskService interface {
 	CreateTask(ctx context.Context, authorID string, req domain.CreateTaskRequest) (*domain.Task, error)
-	GetTask(ctx context.Context, id string) (*domain.Task, error)
-	UpdateTask(ctx context.Context, id string, req domain.UpdateTaskRequest) (*domain.Task, error)
-	DeleteTask(ctx context.Context, id string) error
+	GetTask(ctx context.Context, userID, id string) (*domain.Task, error)
+	UpdateTask(ctx context.Context, ownerID, id string, req domain.UpdateTaskRequest) (*domain.Task, error)
+	DeleteTask(ctx context.Context, ownerID, id string) error
 	ListTasks(ctx context.Context, filter domain.TaskFilter) ([]*domain.Task, int, error)
 	ListTasksCursor(ctx context.Context, filter domain.TaskFilter, cursor string, limit int) ([]*domain.Task, *string, int, error)
 	ListAllTasks(ctx context.Context) ([]*domain.Task, error)
-	GetTaskStatistics(ctx context.Context) (map[string]interface{}, error)
+	GetTaskStatistics(ctx context.Context, ownerID string) (map[string]interface{}, error)
 }
 type SearchEngineRepository interface {
 	IndexDocument(indexName string, document interface{}) error
@@ -239,7 +245,7 @@ type SearchEngineService interface {
 
 type NoteRepository interface {
 	CreateNote(ctx context.Context, note domain.Note) (*domain.Note, error)
-	GetNoteByID(ctx context.Context, id string) (*domain.Note, error)
+	GetNoteByID(ctx context.Context, authorID, id string) (*domain.Note, error)
 	UpdateNote(ctx context.Context, id string, updates domain.Note) error
 	DeleteNote(ctx context.Context, id string) error
 	ListNotes(ctx context.Context, filter domain.NoteFilter) ([]*domain.NoteHasTag, int, error)
@@ -250,11 +256,11 @@ type NoteRepository interface {
 
 type NoteService interface {
 	CreateNote(ctx context.Context, authorID string, req domain.CreateNoteRequest) (*domain.Note, error)
-	GetNote(ctx context.Context, id string) (*domain.Note, error)
+	GetNote(ctx context.Context, authorID, id string) (*domain.Note, error)
 	ListNotes(ctx context.Context, filter domain.NoteFilter) ([]*domain.NoteHasTag, int, error)
 	ListNotesCursor(ctx context.Context, filter domain.NoteFilter, cursor string, limit int) ([]*domain.NoteHasTag, *string, int, error)
-	UpdateNote(ctx context.Context, id string, req domain.UpdateNoteRequest) error
-	DeleteNote(ctx context.Context, id string) error
+	UpdateNote(ctx context.Context, authorID, id string, req domain.UpdateNoteRequest) error
+	DeleteNote(ctx context.Context, authorID, id string) error
 }
 
 type QuizRepository interface {
@@ -316,6 +322,20 @@ type FlashcardService interface {
 // FlashcardGenerator drafts a flashcard deck (title + front/back cards) using an LLM provider.
 type FlashcardGenerator interface {
 	GenerateFlashcards(ctx context.Context, req domain.GenerateFlashcardsRequest) (*domain.GenerateFlashcardsResult, error)
+}
+
+type AIChatRepository interface {
+	CreateAIChat(ctx context.Context, chat domain.AIChat, messages []*domain.AIChatMessage) (*domain.AIChat, error)
+	AppendAIChatMessages(ctx context.Context, chatID string, messages []*domain.AIChatMessage) error
+	GetAIChat(ctx context.Context, userID, id string) (*domain.AIChat, error)
+	ListAIChats(ctx context.Context, userID string, limit int) ([]*domain.AIChat, error)
+	ListAIChatMessages(ctx context.Context, chatID string, limit int) ([]*domain.AIChatMessage, error)
+	DeleteAIChat(ctx context.Context, userID, id string) error
+}
+
+// EnglishTutor replies to the last message of an English-practice chat using an LLM provider.
+type EnglishTutor interface {
+	Reply(ctx context.Context, mode domain.AIChatMode, level domain.AIChatLevel, history []*domain.AIChatMessage) (string, error)
 }
 
 type DrawingRepository interface {
@@ -423,4 +443,12 @@ type ZaloBotClient interface {
 	GetSecretToken() string
 	GetFieldSecretToken() string
 	GetDeepLink() string
+}
+
+type TextFeedRepository interface {
+	CreateTextFeed(ctx context.Context, feed domain.TextFeed) (*domain.TextFeed, error)
+	GetTextFeed(ctx context.Context, id string) (*domain.TextFeed, error)
+	ListTextFeeds(ctx context.Context, filter domain.TextFeedFilter) ([]*domain.TextFeed, int, error)
+	UpdateTextFeed(ctx context.Context, feed domain.TextFeed) error
+	DeleteTextFeed(ctx context.Context, id string) error
 }

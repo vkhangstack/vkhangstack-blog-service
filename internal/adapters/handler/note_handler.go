@@ -49,7 +49,13 @@ func (h *NoteHandler) GetNote(ctx *gin.Context) {
 		HandleError(ctx, domain.ErrorCodePayloadBadRequest, nil, err.Error())
 		return
 	}
-	note, err := h.svc.GetNote(ctx, id)
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("GetNote: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	note, err := h.svc.GetNote(ctx, userID, id)
 	if err != nil {
 		logger.Log.WithError(err).Error("GetNote: Failed to get note")
 		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, err.Error())
@@ -66,6 +72,14 @@ func (h *NoteHandler) ListNotes(ctx *gin.Context) {
 		HandleError(ctx, domain.ErrorCodePayloadBadRequest, validate.FormatValidationError(err), "Invalid query parameters")
 		return
 	}
+
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("ListNotes: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	filter.CreatedBy = &userID
 
 	if filter.Page <= 0 {
 		filter.Page = 1
@@ -105,6 +119,14 @@ func (h *NoteHandler) ListNotesCursor(ctx *gin.Context) {
 		return
 	}
 
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("ListNotesCursor: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	filter.CreatedBy = &userID
+
 	notes, nextCursor, total, err := h.svc.ListNotesCursor(ctx, filter, cursor, limit)
 	if err != nil {
 		logger.Log.WithError(err).Error("ListNotesCursor: Failed to list notes")
@@ -136,7 +158,13 @@ func (h *NoteHandler) UpdateNote(ctx *gin.Context) {
 		return
 	}
 
-	err = h.svc.UpdateNote(ctx, id, req)
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("UpdateNote: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	err = h.svc.UpdateNote(ctx, userID, id, req)
 	if err != nil {
 		logger.Log.WithError(err).Error("UpdateNote: Failed to update note")
 		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, err.Error())
@@ -153,7 +181,13 @@ func (h *NoteHandler) DeleteNote(ctx *gin.Context) {
 		HandleError(ctx, domain.ErrorCodePayloadBadRequest, nil, err.Error())
 		return
 	}
-	if err := h.svc.DeleteNote(ctx, id); err != nil {
+	userID, err := http.GetUserID(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("DeleteNote: Failed to get user ID from context")
+		HandleError(ctx, domain.ErrorCodeForbidden, nil, "Unauthorized")
+		return
+	}
+	if err := h.svc.DeleteNote(ctx, userID, id); err != nil {
 		logger.Log.WithError(err).Error("DeleteNote: Failed to delete note")
 		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, err.Error())
 		return

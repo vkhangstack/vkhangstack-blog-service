@@ -42,8 +42,8 @@ func (n *NoteService) CreateNote(ctx context.Context, authorID string, req domai
 	return res, nil
 }
 
-func (n *NoteService) GetNote(ctx context.Context, id string) (*domain.Note, error) {
-	return n.repo.GetNoteByID(ctx, id)
+func (n *NoteService) GetNote(ctx context.Context, authorID, id string) (*domain.Note, error) {
+	return n.repo.GetNoteByID(ctx, authorID, id)
 }
 
 func (n *NoteService) ListNotes(ctx context.Context, filter domain.NoteFilter) ([]*domain.NoteHasTag, int, error) {
@@ -57,8 +57,8 @@ func (n *NoteService) ListNotesCursor(ctx context.Context, filter domain.NoteFil
 	return n.repo.ListNotesCursor(ctx, filter, cursor, limit)
 }
 
-func (n *NoteService) UpdateNote(ctx context.Context, id string, req domain.UpdateNoteRequest) error {
-	noteInfo, err := n.repo.GetNoteByID(ctx, id)
+func (n *NoteService) UpdateNote(ctx context.Context, authorID, id string, req domain.UpdateNoteRequest) error {
+	noteInfo, err := n.repo.GetNoteByID(ctx, authorID, id)
 	if err != nil {
 		return err
 	}
@@ -77,12 +77,15 @@ func (n *NoteService) UpdateNote(ctx context.Context, id string, req domain.Upda
 	if req.Description != nil {
 		noteInfo.Description = req.Description
 	}
-	noteInfo.UpdatedBy = utils.StringPtr(ctx.Value("user_id").(string))
+	noteInfo.UpdatedBy = utils.StringPtr(authorID)
 
 	return n.repo.UpdateNote(ctx, id, *noteInfo)
 }
 
-func (n *NoteService) DeleteNote(ctx context.Context, id string) error {
+func (n *NoteService) DeleteNote(ctx context.Context, authorID, id string) error {
+	if _, err := n.repo.GetNoteByID(ctx, authorID, id); err != nil {
+		return err
+	}
 	n.repo.DetachNoteTags(ctx, id)
 	return n.repo.DeleteNote(ctx, id)
 }

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/gin-gonic/gin"
@@ -305,8 +306,12 @@ func (h *BlogHandler) GetPostBySlug(ctx *gin.Context) {
 	slug := ctx.Param("slug")
 	post, err := h.postSvc.GetPostBySlug(ctx, slug)
 	if err != nil {
+		if errors.Is(err, domain.ErrBlogPostNotFound) {
+			HandleError(ctx, domain.ErrorCodeBlogPostNotFound, nil, err.Error())
+			return
+		}
 		logger.Log.WithError(err).Error("Failed to get post by slug")
-		HandleError(ctx, domain.ErrorCodeBlogPostNotFound, nil, err.Error())
+		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, "Failed to get post")
 		return
 	}
 	HandleSuccess(ctx, post, "Success")
@@ -321,6 +326,7 @@ func (h *BlogHandler) ListPublishedPosts(ctx *gin.Context) {
 		return
 	}
 	filter.Status = string(domain.PostStatusPublished)
+	filter.PublicOnly = true
 	posts, total, err := h.postSvc.ListPosts(ctx, filter)
 	if err != nil {
 		logger.Log.WithError(err).Error("Failed to list published posts")

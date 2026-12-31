@@ -256,6 +256,17 @@ type BlogPost struct {
 	CreatedBy     *string        `bun:"created_by,nullzero,type:varchar(20)"                 json:"created_by"`
 	UpdatedBy     *string        `bun:"updated_by,nullzero,type:varchar(20)"                 json:"updated_by"`
 	DeletedBy     *string        `bun:"deleted_by,nullzero,type:varchar(20)"                 json:"deleted_by"`
+
+	// Loaded separately from blog_post_tags; never written as columns.
+	Tags   []BlogPostTagInfo `bun:"-" json:"tags"`
+	TagIDs []string          `bun:"-" json:"tag_ids"`
+}
+
+// BlogPostTagInfo is the tag data exposed alongside a post.
+type BlogPostTagInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
 }
 
 type BlogCategoryWithPostCount struct {

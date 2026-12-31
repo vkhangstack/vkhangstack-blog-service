@@ -73,6 +73,7 @@ type CreateBlogPostRequest struct {
 	CategoryID    *string         `json:"category_id,omitempty"`
 	TagIDs        []string        `json:"tag_ids"`
 	Status        PostStatus      `json:"status"`
+	PublishedAt   *time.Time      `json:"published_at"`
 	ScheduledAt   *time.Time      `json:"scheduled_at"`
 	LexicalState  *string         `json:"lexical_state"`
 	Type          *PostType       `json:"type,omitempty"`
@@ -89,6 +90,7 @@ type UpdateBlogPostRequest struct {
 	CategoryID    *string         `json:"category_id,omitempty"`
 	TagIDs        []string        `json:"tag_ids"`
 	Status        *PostStatus     `json:"status"`
+	PublishedAt   *time.Time      `json:"published_at"`
 	ScheduledAt   *time.Time      `json:"scheduled_at"`
 	LexicalState  *string         `json:"lexical_state"`
 	Locale        *string         `json:"locale,omitempty"`
@@ -96,6 +98,9 @@ type UpdateBlogPostRequest struct {
 }
 
 type BlogPostFilter struct {
+	// PublicOnly restricts results to publicly visible posts, newest published
+	// first. It has no form tag, so clients cannot set it.
+	PublicOnly bool    `form:"-"`
 	Status     string  `form:"status"`
 	CategoryID *string `form:"category_id"`
 	Tag        string  `form:"tag"`
@@ -113,19 +118,23 @@ type BlogUserSearchResult struct {
 	Excerpt string `json:"excerpt"`
 }
 type BlogPostBySlugResponse struct {
-	ID            string         `json:"id"`
-	Title         string         `json:"title"`
-	Slug          string         `json:"slug"`
-	Excerpt       *string        `json:"excerpt"`
-	Content       string         `json:"content"`
-	CoverImageURL *string        `json:"cover_image_url"`
-	CategoryID    *string        `json:"category_id,omitempty"`
-	Status        PostStatus     `json:"status"`
-	ViewCount     uint64         `json:"view_count"`
-	AuthorID      string         `json:"author_id"`
-	Type          PostType       `json:"type"`
-	Visibility    PostVisibility `json:"visibility"`
-	Locale        *string        `json:"locale,omitempty"`
+	ID            string            `json:"id"`
+	Title         string            `json:"title"`
+	Slug          string            `json:"slug"`
+	Excerpt       *string           `json:"excerpt"`
+	Content       string            `json:"content"`
+	CoverImageURL *string           `json:"cover_image_url"`
+	CategoryID    *string           `json:"category_id,omitempty"`
+	Tags          []BlogPostTagInfo `json:"tags"`
+	Status        PostStatus        `json:"status"`
+	ViewCount     uint64            `json:"view_count"`
+	AuthorID      string            `json:"author_id"`
+	Type          PostType          `json:"type"`
+	Visibility    PostVisibility    `json:"visibility"`
+	Locale        *string           `json:"locale,omitempty"`
+	PublishedAt   *time.Time        `json:"published_at"`
+	CreatedAt     time.Time         `json:"created_at"`
+	UpdatedAt     time.Time         `json:"updated_at"`
 }
 
 type UploadFileResponse struct {
@@ -174,6 +183,9 @@ type TaskListResponse struct {
 }
 
 type TaskFilter struct {
+	// VisibleTo restricts results to tasks this user created or is assigned to.
+	// It has no form tag, so clients cannot set it.
+	VisibleTo string `form:"-"`
 	Status    string `form:"status"`
 	Label     string `form:"label"`
 	Priority  string `form:"priority"`
@@ -369,6 +381,13 @@ type GenerateFlashcardsResult struct {
 	Title       string               `json:"title"`
 	Description string               `json:"description"`
 	Cards       []FlashcardCardInput `json:"cards"`
+}
+
+// AssigneeResponse is an account as offered in the task assignee picker. Every
+// signed-in user can read it, so it must not carry contact details or roles.
+type AssigneeResponse struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type CreateAccountRequest struct {

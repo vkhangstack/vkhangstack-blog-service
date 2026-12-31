@@ -71,6 +71,9 @@ const (
 	ErrorCodeBlogCategoryNotFound = -470
 	ErrorCodeBlogPostNotFound     = -469
 	ErrorCodeBlogSlugExists       = -468
+	ErrorCodeTextFeedNotFound     = -464
+	ErrorCodeAIChatNotFound       = -463
+	ErrorCodeAIUnavailable        = -462
 
 	ErrorCodeNotificationNotFound        = -467
 	ErrorCodeNotificationSettingNotFound = -466

@@ -1,4 +1,4 @@
-.PHONY: help build run test clean docker-build docker-run docker-stop docker-clean compose-up compose-down compose-logs migrate migrate-create lint fmt vet
+.PHONY: help build run test clean docker-build docker-run docker-stop docker-clean compose-up compose-down compose-logs migrate migrate-create seed-posts lint fmt vet
 
 # Variables
 APP_NAME := golang-hexagonal
@@ -144,6 +144,9 @@ migrate-create: ## Create a new migration file (usage: make migrate-create NAME=
 migrate-down: ## Rollback database migrations
 	@echo "Rolling back database migrations..."
 	@echo "Manual rollback required"
+
+seed-posts: ## Seed sample blog posts (usage: make seed-posts ARGS="-clean")
+	$(GO) run ./scripts/seed_posts $(ARGS)
 
 db-connect: ## Connect to database
 	@echo "Connecting to database..."

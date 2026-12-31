@@ -40,6 +40,9 @@ func TestAuthorizationAdapter_IsAllowed(t *testing.T) {
 
 		// STAFF: read-only on posts/categories
 		{"STAFF can GET cms/posts", domain.RoleStaff, "cms/posts", "GET", true},
+		{"ADMIN can POST cms/text-feeds", domain.RoleAdmin, "cms/text-feeds", "POST", true},
+		{"STAFF can GET cms/text-feeds", domain.RoleStaff, "cms/text-feeds", "GET", true},
+		{"STAFF cannot POST cms/text-feeds", domain.RoleStaff, "cms/text-feeds", "POST", false},
 		{"STAFF cannot DELETE cms/posts", domain.RoleStaff, "cms/posts", "DELETE", false},
 		{"STAFF cannot POST cms/categories", domain.RoleStaff, "cms/categories", "POST", false},
 		{"STAFF can GET cms/categories", domain.RoleStaff, "cms/categories", "GET", true},
@@ -53,6 +56,13 @@ func TestAuthorizationAdapter_IsAllowed(t *testing.T) {
 		// STAFF: no access to messages or users
 		{"STAFF cannot access messages", domain.RoleStaff, "messages", "GET", false},
 		{"STAFF cannot access users", domain.RoleStaff, "users", "GET", false},
+
+		// AI chat costs money per message, so only ADMIN and STAFF (and ROOT) have it
+		{"ADMIN can POST ai-chat", domain.RoleAdmin, "ai-chat", "POST", true},
+		{"STAFF can POST ai-chat", domain.RoleStaff, "ai-chat", "POST", true},
+		{"STAFF can DELETE ai-chat", domain.RoleStaff, "ai-chat", "DELETE", true},
+		{"GUEST cannot POST ai-chat", domain.RoleGuest, "ai-chat", "POST", false},
+		{"USER cannot GET ai-chat", domain.RoleUser, "ai-chat", "GET", false},
 
 		// USER: messages GET and POST only
 		{"USER can GET messages", domain.RoleUser, "messages", "GET", true},

@@ -46,7 +46,7 @@ func (u *DB) DeleteTimetableEntry(ctx context.Context, id string) error {
 
 func (u *DB) ListTimetableEntries(ctx context.Context, authorID string, filter domain.TimetableEntryFilter) ([]*domain.TimetableEntry, int, error) {
 	timetableEntries := make([]*domain.TimetableEntry, 0)
-	query := u.db.NewSelect().Model(&timetableEntries)
+	query := u.db.NewSelect().Model(&timetableEntries).Where("te.author_id = ?", authorID)
 
 	if filter.DayOfWeek != nil {
 		query = query.Where("te.day_of_week = ?", filter.DayOfWeek)

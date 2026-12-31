@@ -21,6 +21,7 @@ func InitRoutes(
 	firebaseService *services.FirebaseService,
 	blogCategoryService *services.BlogCategoryService,
 	blogPostService *services.BlogPostService,
+	textFeedService *services.TextFeedService,
 	tagService *services.TagService,
 	taskService *services.TaskService,
 	uploadService *services.UploadService,
@@ -34,6 +35,7 @@ func InitRoutes(
 	notificationService *services.NotificationService,
 	notificationSettingService *services.NotificationSettingService,
 	chatService *services.ChatService,
+	aiChatService *services.AIChatService,
 	zaloBotClient ports.ZaloBotClient,
 	authzAdapter *casbinAdapter.AuthorizationAdapter,
 ) {
@@ -53,6 +55,7 @@ func InitRoutes(
 	customerHandler := handler.NewUserHandler(*customerService, *firebaseService)
 	loginHandler := handler.NewLoginHandler(*accountService)
 	blogHandler := handler.NewBlogHandler(blogCategoryService, blogPostService, searchEngineService)
+	textFeedHandler := handler.NewTextFeedHandler(textFeedService)
 	tagHandler := handler.NewTagHandler(tagService)
 	taskHandler := handler.NewTaskHandler(taskService, searchEngineService)
 	uploadHandler := handler.NewUploadHandler(uploadService)
@@ -67,11 +70,12 @@ func InitRoutes(
 	botChatService := services.NewBotChatService(notificationSettingService.Repo(), taskService, noteService, timetableService, zaloBotClient, chatService)
 	notificationHandler := handler.NewNotificationHandler(notificationService, notificationSettingService, botChatService, chatService, zaloBotClient)
 	chatHandler := handler.NewChatHandler(chatService)
+	aiChatHandler := handler.NewAIChatHandler(aiChatService)
 
 	// Setup route groups
-	setupV1Routes(router, menuHandler, permissionHandler, messageHandler, customerHandler, loginHandler, blogHandler,
+	setupV1Routes(router, menuHandler, permissionHandler, messageHandler, customerHandler, loginHandler, blogHandler, textFeedHandler,
 		tagHandler, taskHandler, uploadHandler, rateLimiter, noteHandler, quizHandler, flashcardHandler, drawingHandler, timetableHandler,
-		accountHandler, roleHandler, notificationHandler, chatHandler, authzAdapter)
+		accountHandler, roleHandler, notificationHandler, chatHandler, aiChatHandler, authzAdapter)
 	// setupV2Routes(router2, customerHandler)
 
 	// Start servers
@@ -87,6 +91,7 @@ func setupV1Routes(
 	customerHandler *handler.UserHandler,
 	loginHandler *handler.LoginHandler,
 	blogHandler *handler.BlogHandler,
+	textFeedHandler *handler.TextFeedHandler,
 	tagHandler *handler.TagHandler,
 	taskHandler *handler.TaskHandler,
 	uploadHandler *handler.UploadHandler,
@@ -100,6 +105,7 @@ func setupV1Routes(
 	roleHandler *handler.RoleHandler,
 	notificationHandler *handler.NotificationHandler,
 	chatHandler *handler.ChatHandler,
+	aiChatHandler *handler.AIChatHandler,
 	authzAdapter *casbinAdapter.AuthorizationAdapter,
 ) {
 	// Health check route
@@ -200,6 +206,15 @@ func setupV1Routes(
 				posts.GET("/search", blogHandler.SearchPosts)
 			}
 
+			textFeeds := cms.Group("/text-feeds")
+			textFeeds.Use(http.AuthorizationMiddleware(authzAdapter, "cms/text-feeds"))
+			{
+				textFeeds.POST("", textFeedHandler.Create)
+				textFeeds.GET("", textFeedHandler.List)
+				textFeeds.PUT("/:id", textFeedHandler.Update)
+				textFeeds.DELETE("/:id", textFeedHandler.Delete)
+			}
+
 			tags := cms.Group("/tags")
 			tags.Use(http.AuthorizationMiddleware(authzAdapter, "cms/tags"))
 			{
@@ -215,6 +230,7 @@ func setupV1Routes(
 			tasks.GET("", taskHandler.ListTasks)
 			tasks.GET("/cursor", taskHandler.ListTasksCursor)
 			tasks.GET("/statistics", taskHandler.GetTaskStatistics)
+			tasks.GET("/assignees", accountHandler.ListAssignees)
 			tasks.GET("/:id", taskHandler.GetTask)
 			tasks.PUT("/:id", taskHandler.UpdateTask)
 			tasks.DELETE("/:id", taskHandler.DeleteTask)
@@ -292,6 +308,18 @@ func setupV1Routes(
 			chats.POST("/:chatID/reply", chatHandler.SendReply)
 		}
 
+		// AI chats — private English-practice conversations with the AI tutor.
+		aiChats := v1.Group("/ai-chats")
+		aiChats.Use(http.AuthenticationMiddleware(authzAdapter))
+		aiChats.Use(http.AuthorizationMiddleware(authzAdapter, "ai-chat"))
+		{
+			aiChats.GET("", aiChatHandler.List)
+			aiChats.POST("", aiChatHandler.Start)
+			aiChats.GET("/:id", aiChatHandler.Get)
+			aiChats.POST("/:id/messages", aiChatHandler.Send)
+			aiChats.DELETE("/:id", aiChatHandler.Delete)
+		}
+
 		timetables := v1.Group("/timetables")
 		timetables.Use(http.AuthenticationMiddleware(authzAdapter))
 		{
@@ -334,6 +362,7 @@ func setupV1Routes(
 			blog.GET("/categories", blogHandler.ListCategories)
 			blog.GET("/posts", blogHandler.ListPublishedPosts)
 			blog.GET("/posts/:slug", blogHandler.GetPostBySlug)
+			blog.GET("/text-feeds", textFeedHandler.ListPublished)
 			blog.GET("/tags", tagHandler.ListTags)
 			blog.GET("/search", blogHandler.SearchBlogPostsPublic)
 		}

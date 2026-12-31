@@ -1,0 +1,3 @@
+<p>Kiến trúc lục giác tách phần nghiệp vụ khỏi cơ sở dữ liệu, HTTP và các dịch vụ bên ngoài. Nhờ vậy, bạn có thể thay đổi hạ tầng mà không phải sửa logic cốt lõi.</p><h2>Port và adapter</h2><p>Port là interface do phần lõi định nghĩa. Adapter là phần hiện thực interface đó.</p><pre><code class="language-go">type PostRepository interface {
+	GetBySlug(ctx context.Context, slug string) (*Post, error)
+}</code></pre><h2>Khi nào nên dùng?</h2><ul><li><p>Nghiệp vụ đủ phức tạp để cần kiểm thử độc lập.</p></li><li><p>Hệ thống phải làm việc với nhiều dịch vụ bên ngoài.</p></li></ul><blockquote><p>Với một ứng dụng CRUD nhỏ, kiến trúc này có thể là quá nhiều.</p></blockquote>

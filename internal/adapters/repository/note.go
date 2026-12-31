@@ -19,9 +19,9 @@ func (u *DB) CreateNote(ctx context.Context, note domain.Note) (*domain.Note, er
 	return &note, nil
 }
 
-func (u *DB) GetNoteByID(ctx context.Context, id string) (*domain.Note, error) {
+func (u *DB) GetNoteByID(ctx context.Context, authorID, id string) (*domain.Note, error) {
 	note := &domain.Note{}
-	err := u.db.NewSelect().Model(note).Where("n.id = ?", id).Limit(1).Scan(ctx)
+	err := u.db.NewSelect().Model(note).Where("n.id = ? AND n.created_by = ?", id, authorID).Limit(1).Scan(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("note not found: %v", err)
 	}

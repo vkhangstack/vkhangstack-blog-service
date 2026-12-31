@@ -52,6 +52,7 @@ internal/
 | Resource         | ROOT | ADMIN | STAFF | USER     |
 |-----------------|------|-------|-------|----------|
 | cms/posts       | ALL  | ALL   | GET   | —        |
+| cms/text-feeds  | ALL  | ALL   | GET   | —        |
 | cms/categories  | ALL  | ALL   | GET   | —        |
 | cms/tasks       | ALL  | ALL   | ALL   | —        |
 | cms/notes       | ALL  | ALL   | ALL   | —        |

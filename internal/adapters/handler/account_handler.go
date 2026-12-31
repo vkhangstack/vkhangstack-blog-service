@@ -37,6 +37,18 @@ func (h *AccountHandler) ListAccounts(ctx *gin.Context) {
 	HandleSuccess(ctx, accounts, "success")
 }
 
+// ListAssignees handles GET /v1/tasks/assignees. It is open to every signed-in
+// user, unlike ListAccounts, and only returns IDs and names.
+func (h *AccountHandler) ListAssignees(ctx *gin.Context) {
+	assignees, err := h.svc.ListAssignees(ctx)
+	if err != nil {
+		logger.Log.WithError(err).Error("ListAssignees failed")
+		HandleError(ctx, domain.ErrorCodeInternalServerError, nil, "Failed to list assignees")
+		return
+	}
+	HandleSuccess(ctx, assignees, "Success")
+}
+
 // GetAccount handles GET /v1/account/:id
 func (h *AccountHandler) GetAccount(ctx *gin.Context) {
 	id := getParamID(ctx)

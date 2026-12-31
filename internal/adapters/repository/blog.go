@@ -146,38 +146,70 @@ func (u *DB) CreatePost(ctx context.Context, post domain.BlogPost, tagIDs []stri
 }
 
 func (u *DB) GetPost(ctx context.Context, id string) (*domain.BlogPost, error) {
-	post := &domain.BlogPost{}
-	err := u.cache.Get(utils.CacheKeyPostPrefix+id, post)
-	if err == nil {
-		return post, nil
-	}
-
-	err = u.db.NewSelect().Model(post).
-		Where("bp.id = ?", id).
-		Limit(1).Scan(ctx)
-	if err == sql.ErrNoRows {
-		return nil, errors.New("post not found")
-	}
-	u.cache.Set(utils.CacheKeyPostPrefix+id, post, time.Duration(utils.CacheTTLOneWeek)*time.Second)
-	return post, err
+	return u.findPost(ctx, id, "bp.id = ?")
 }
 
 func (u *DB) GetPostBySlug(ctx context.Context, slug string) (*domain.BlogPost, error) {
+	return u.findPost(ctx, slug, "bp.slug = ?")
+}
+
+// findPost loads a post by a unique key, through the cache. Tags are always read
+// fresh so renaming or deleting a tag never leaves stale data on a cached post.
+func (u *DB) findPost(ctx context.Context, key, where string) (*domain.BlogPost, error) {
 	post := &domain.BlogPost{}
-	err := u.cache.Get(utils.CacheKeyPostPrefix+slug, post)
-	if err == nil {
-		return post, nil
+	if err := u.cache.Get(utils.CacheKeyPostPrefix+key, post); err != nil {
+		post = &domain.BlogPost{}
+		err := u.db.NewSelect().Model(post).Where(where, key).Limit(1).Scan(ctx)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrBlogPostNotFound
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to load post: %w", err)
+		}
+		u.cache.Set(utils.CacheKeyPostPrefix+key, post, time.Duration(utils.CacheTTLOneWeek)*time.Second)
+	}
+	if err := u.loadPostTags(ctx, post); err != nil {
+		return nil, err
+	}
+	return post, nil
+}
+
+// loadPostTags fills Tags and TagIDs on the given posts with a single query.
+func (u *DB) loadPostTags(ctx context.Context, posts ...*domain.BlogPost) error {
+	if len(posts) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(posts))
+	byID := make(map[string]*domain.BlogPost, len(posts))
+	for _, post := range posts {
+		post.Tags = []domain.BlogPostTagInfo{}
+		post.TagIDs = []string{}
+		ids = append(ids, post.ID)
+		byID[post.ID] = post
 	}
 
-	err = u.db.NewSelect().Model(post).
-		Column("id", "bp.title", "bp.slug", "bp.excerpt", "bp.content", "bp.cover_image_url", "bp.category_id", "bp.status", "bp.viewed_count", "bp.author_id", "bp.type", "bp.visibility", "bp.locale").
-		Where("bp.slug = ?", slug).
-		Limit(1).Scan(ctx)
-	if err == sql.ErrNoRows {
-		return nil, errors.New("post not found")
+	var rows []struct {
+		PostID string `bun:"post_id"`
+		ID     string `bun:"id"`
+		Name   string `bun:"name"`
+		Slug   string `bun:"slug"`
 	}
-	u.cache.Set(utils.CacheKeyPostPrefix+post.Slug, post, time.Duration(utils.CacheTTLOneWeek)*time.Second)
-	return post, err
+	err := u.db.NewSelect().
+		TableExpr("blog_post_tags AS bpt").
+		ColumnExpr("bpt.post_id, tg.id, tg.name, tg.slug").
+		Join("JOIN tags AS tg ON tg.id = bpt.tag_id").
+		Where("bpt.post_id IN (?)", bun.In(ids)).
+		OrderExpr("tg.name ASC").
+		Scan(ctx, &rows)
+	if err != nil {
+		return fmt.Errorf("failed to load post tags: %w", err)
+	}
+	for _, row := range rows {
+		post := byID[row.PostID]
+		post.Tags = append(post.Tags, domain.BlogPostTagInfo{ID: row.ID, Name: row.Name, Slug: row.Slug})
+		post.TagIDs = append(post.TagIDs, row.ID)
+	}
+	return nil
 }
 
 func (u *DB) ListPosts(ctx context.Context, filter domain.BlogPostFilter) ([]*domain.BlogPost, int, error) {
@@ -185,6 +217,11 @@ func (u *DB) ListPosts(ctx context.Context, filter domain.BlogPostFilter) ([]*do
 	applyFilters := func(q *bun.SelectQuery) *bun.SelectQuery {
 		if filter.Status != "" {
 			q = q.Where("bp.status = ?", filter.Status)
+		}
+		if filter.PublicOnly {
+			q = q.Where("bp.visibility NOT IN (?)", bun.In([]domain.PostVisibility{
+				domain.PostVisibilityPrivate, domain.PostVisibilityMembers,
+			}))
 		}
 		if filter.CategoryID != nil {
 			q = q.Where("bp.category_id = ?", *filter.CategoryID)
@@ -202,15 +239,22 @@ func (u *DB) ListPosts(ctx context.Context, filter domain.BlogPostFilter) ([]*do
 		return nil, 0, err
 	}
 
-	var posts []*domain.BlogPost
+	posts := []*domain.BlogPost{} // an empty list must encode as [], not null
 	offset := (filter.Page - 1) * filter.Limit
+	order := "bp.created_at DESC, bp.id DESC"
+	if filter.PublicOnly {
+		order = "COALESCE(bp.published_at, bp.created_at) DESC, bp.id DESC"
+	}
 	err = applyFilters(u.db.NewSelect().Model(&posts)).
-		Order("bp.created_at DESC").
+		OrderExpr(order).
 		Limit(filter.Limit).
 		Offset(offset).
 		Scan(ctx)
 	if err != nil {
 		return nil, 0, fmt.Errorf("posts not found: %v", err)
+	}
+	if err := u.loadPostTags(ctx, posts...); err != nil {
+		return nil, 0, err
 	}
 	return posts, total, nil
 }
@@ -272,11 +316,19 @@ func (u *DB) ListPostsCursor(ctx context.Context, filter domain.BlogPostFilter, 
 		nextCursor = utils.StringPtr(utils.EncodeCursor(posts[len(posts)-1].ID))
 	}
 
+	if err := u.loadPostTags(ctx, posts...); err != nil {
+		return nil, nil, 0, err
+	}
 	return posts, nextCursor, total, nil
 }
 
 func (u *DB) UpdatePost(ctx context.Context, post domain.BlogPost, tagIDs []string) error {
-	_, err := u.db.NewUpdate().Model(&post).WherePK().Exec(ctx)
+	// The slug may be changing, so remember the old one to drop its cache entry.
+	oldSlug, err := u.postSlug(ctx, post.ID)
+	if err != nil {
+		return err
+	}
+	_, err = u.db.NewUpdate().Model(&post).WherePK().Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("post not updated: %v", err)
 	}
@@ -288,12 +340,15 @@ func (u *DB) UpdatePost(ctx context.Context, post domain.BlogPost, tagIDs []stri
 			return fmt.Errorf("failed to attach tags: %v", err)
 		}
 	}
-	u.cache.Delete(utils.CacheKeyPostPrefix + post.Slug) // Invalidate cache
-	u.cache.Delete(utils.CacheKeyPostPrefix + post.ID)   // Invalidate cache
+	u.invalidatePost(post.ID, oldSlug, post.Slug)
 	return nil
 }
 
 func (u *DB) DeletePost(ctx context.Context, id string) error {
+	slug, err := u.postSlug(ctx, id)
+	if err != nil {
+		return err
+	}
 	post := &domain.BlogPost{}
 	res, err := u.db.NewDelete().Model(post).Where("id = ?", id).Exec(ctx)
 	if err != nil {
@@ -303,9 +358,24 @@ func (u *DB) DeletePost(ctx context.Context, id string) error {
 	if n == 0 {
 		return errors.New("post not found")
 	}
-	u.cache.Delete(utils.CacheKeyPostPrefix + post.Slug) // Invalidate cache
-	u.cache.Delete(utils.CacheKeyPostPrefix + post.ID)   // Invalidate cache
+	u.invalidatePost(id, slug)
 	return nil
+}
+
+func (u *DB) postSlug(ctx context.Context, id string) (string, error) {
+	var slug string
+	err := u.db.NewSelect().Model((*domain.BlogPost)(nil)).Column("slug").Where("bp.id = ?", id).Scan(ctx, &slug)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", domain.ErrBlogPostNotFound
+	}
+	return slug, err
+}
+
+// invalidatePost drops every cache entry a post can be stored under.
+func (u *DB) invalidatePost(keys ...string) {
+	for _, key := range keys {
+		u.cache.Delete(utils.CacheKeyPostPrefix + key)
+	}
 }
 
 func (u *DB) IncrementViewCount(id string) error {

@@ -9,6 +9,7 @@ p, root, *, *
 
 # admin: full access to all CMS resources, messages, and customer
 p, admin, cms/posts, *
+p, admin, cms/text-feeds, *
 p, admin, cms/categories, *
 p, admin, cms/tasks, *
 p, admin, cms/notes, *
@@ -19,11 +20,13 @@ p, admin, cms/timetables, *
 p, admin, cms/tags, *
 p, admin, cms/upload, *
 p, admin, cms/menus, *
+p, admin, ai-chat, *
 p, admin, messages, *
 p, admin, users, *
 
-# staff: read-only on posts/categories, full write on tasks/notes/drawings/timetables
+# staff: read-only on posts/text-feeds/categories, full write on tasks/notes/drawings/timetables
 p, staff, cms/posts, GET
+p, staff, cms/text-feeds, GET
 p, staff, cms/categories, GET
 p, staff, cms/tasks, *
 p, staff, cms/notes, *
@@ -33,6 +36,7 @@ p, staff, cms/drawings, *
 p, staff, cms/timetables, *
 p, staff, cms/tags, *
 p, staff, cms/upload, POST
+p, staff, ai-chat, *
 
 # user: messages only (GET and POST)
 p, user, messages, GET
