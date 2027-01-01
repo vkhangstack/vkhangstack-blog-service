@@ -32,6 +32,7 @@ var allNavGroups = []navGroupDef{
 				Children: []navItemDef{
 					{Title: "Posts", URL: "/cms/posts", Icon: "file-text", Resource: "cms/posts"},
 					{Title: "Text Feed", URL: "/cms/text-feeds", Icon: "news", Resource: "cms/text-feeds"},
+					{Title: "Social Posts", URL: "/cms/social-posts", Icon: "message-square", Resource: "cms/social-posts"},
 					{Title: "Categories", URL: "/cms/categories", Icon: "folder", Resource: "cms/categories"},
 					{Title: "Tags", URL: "/cms/tags", Icon: "tag", Resource: "cms/tags"},
 				},

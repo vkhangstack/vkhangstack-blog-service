@@ -14,7 +14,7 @@ var (
 
 // knownResources mirrors the resource keys guarded by AuthorizationMiddleware across the app.
 var knownResources = []string{
-	"cms/posts", "cms/text-feeds", "cms/categories", "cms/tasks", "cms/notes", "cms/quizzes", "cms/flashcards", "cms/drawings",
+	"cms/posts", "cms/text-feeds", "cms/social-posts", "cms/categories", "cms/tasks", "cms/notes", "cms/quizzes", "cms/flashcards", "cms/drawings",
 	"cms/timetables", "cms/tags", "cms/menus", "cms/upload", "chats", "ai-chat", "messages", "users",
 }
 

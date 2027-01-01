@@ -22,6 +22,7 @@ func InitRoutes(
 	blogCategoryService *services.BlogCategoryService,
 	blogPostService *services.BlogPostService,
 	textFeedService *services.TextFeedService,
+	socialPostService *services.SocialPostService,
 	tagService *services.TagService,
 	taskService *services.TaskService,
 	uploadService *services.UploadService,
@@ -56,6 +57,7 @@ func InitRoutes(
 	loginHandler := handler.NewLoginHandler(*accountService)
 	blogHandler := handler.NewBlogHandler(blogCategoryService, blogPostService, searchEngineService)
 	textFeedHandler := handler.NewTextFeedHandler(textFeedService)
+	socialPostHandler := handler.NewSocialPostHandler(socialPostService)
 	tagHandler := handler.NewTagHandler(tagService)
 	taskHandler := handler.NewTaskHandler(taskService, searchEngineService)
 	uploadHandler := handler.NewUploadHandler(uploadService)
@@ -73,7 +75,7 @@ func InitRoutes(
 	aiChatHandler := handler.NewAIChatHandler(aiChatService)
 
 	// Setup route groups
-	setupV1Routes(router, menuHandler, permissionHandler, messageHandler, customerHandler, loginHandler, blogHandler, textFeedHandler,
+	setupV1Routes(router, menuHandler, permissionHandler, messageHandler, customerHandler, loginHandler, blogHandler, textFeedHandler, socialPostHandler,
 		tagHandler, taskHandler, uploadHandler, rateLimiter, noteHandler, quizHandler, flashcardHandler, drawingHandler, timetableHandler,
 		accountHandler, roleHandler, notificationHandler, chatHandler, aiChatHandler, authzAdapter)
 	// setupV2Routes(router2, customerHandler)
@@ -92,6 +94,7 @@ func setupV1Routes(
 	loginHandler *handler.LoginHandler,
 	blogHandler *handler.BlogHandler,
 	textFeedHandler *handler.TextFeedHandler,
+	socialPostHandler *handler.SocialPostHandler,
 	tagHandler *handler.TagHandler,
 	taskHandler *handler.TaskHandler,
 	uploadHandler *handler.UploadHandler,
@@ -213,6 +216,15 @@ func setupV1Routes(
 				textFeeds.GET("", textFeedHandler.List)
 				textFeeds.PUT("/:id", textFeedHandler.Update)
 				textFeeds.DELETE("/:id", textFeedHandler.Delete)
+			}
+
+			socialPosts := cms.Group("/social-posts")
+			socialPosts.Use(http.AuthorizationMiddleware(authzAdapter, "cms/social-posts"))
+			{
+				socialPosts.POST("", socialPostHandler.Create)
+				socialPosts.GET("", socialPostHandler.List)
+				socialPosts.PUT("/:id", socialPostHandler.Update)
+				socialPosts.DELETE("/:id", socialPostHandler.Delete)
 			}
 
 			tags := cms.Group("/tags")
@@ -363,6 +375,8 @@ func setupV1Routes(
 			blog.GET("/posts", blogHandler.ListPublishedPosts)
 			blog.GET("/posts/:slug", blogHandler.GetPostBySlug)
 			blog.GET("/text-feeds", textFeedHandler.ListPublished)
+			blog.GET("/social-posts", socialPostHandler.ListPublished)
+			blog.GET("/social-posts/:slug", socialPostHandler.GetPublished)
 			blog.GET("/tags", tagHandler.ListTags)
 			blog.GET("/search", blogHandler.SearchBlogPostsPublic)
 		}

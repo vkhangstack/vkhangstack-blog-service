@@ -74,6 +74,7 @@ const (
 	ErrorCodeTextFeedNotFound     = -464
 	ErrorCodeAIChatNotFound       = -463
 	ErrorCodeAIUnavailable        = -462
+	ErrorCodeSocialPostNotFound   = -461
 
 	ErrorCodeNotificationNotFound        = -467
 	ErrorCodeNotificationSettingNotFound = -466

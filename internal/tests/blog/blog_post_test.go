@@ -36,6 +36,7 @@ type env struct {
 	cache  *cache.RedisCache
 	svc    *services.BlogPostService
 	feeds  *services.TextFeedService
+	social *services.SocialPostService
 	router *gin.Engine
 	tagIDs []string
 }
@@ -58,9 +59,13 @@ func setup(t *testing.T) *env {
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, string(schema))
 	require.NoError(t, err)
+	schema, err = os.ReadFile("../../migrations/20270101000001_social_post.up.sql")
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, string(schema))
+	require.NoError(t, err)
 	_, err = db.NewCreateTable().Model((*domain.Tag)(nil)).IfNotExists().Exec(ctx)
 	require.NoError(t, err)
-	_, err = db.ExecContext(ctx, "TRUNCATE blog_posts, blog_post_tags, tags, text_feeds")
+	_, err = db.ExecContext(ctx, "TRUNCATE blog_posts, blog_post_tags, tags, text_feeds, social_posts")
 	require.NoError(t, err)
 
 	redisCache, err := cache.NewRedisCache(redisAddr, "")
@@ -83,7 +88,11 @@ func setup(t *testing.T) *env {
 	router.GET("/v1/blog/posts/:slug", h.GetPostBySlug)
 	feeds := services.NewTextFeedService(repo)
 	router.GET("/v1/blog/text-feeds", handler.NewTextFeedHandler(feeds).ListPublished)
-	return &env{db: db, cache: redisCache, svc: svc, feeds: feeds, router: router, tagIDs: tagIDs}
+	social := services.NewSocialPostService(repo)
+	socialHandler := handler.NewSocialPostHandler(social)
+	router.GET("/v1/blog/social-posts", socialHandler.ListPublished)
+	router.GET("/v1/blog/social-posts/:slug", socialHandler.GetPublished)
+	return &env{db: db, cache: redisCache, svc: svc, feeds: feeds, social: social, router: router, tagIDs: tagIDs}
 }
 
 func (e *env) get(t *testing.T, path string, data any) int {

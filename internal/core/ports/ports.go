@@ -452,3 +452,12 @@ type TextFeedRepository interface {
 	UpdateTextFeed(ctx context.Context, feed domain.TextFeed) error
 	DeleteTextFeed(ctx context.Context, id string) error
 }
+
+type SocialPostRepository interface {
+	CreateSocialPost(ctx context.Context, post domain.SocialPost) (*domain.SocialPost, error)
+	GetSocialPost(ctx context.Context, id string) (*domain.SocialPost, error)
+	GetPublishedSocialPostBySlug(ctx context.Context, slug string) (*domain.SocialPost, error)
+	ListSocialPosts(ctx context.Context, filter domain.SocialPostFilter) ([]*domain.SocialPost, int, error)
+	UpdateSocialPost(ctx context.Context, post domain.SocialPost) error
+	DeleteSocialPost(ctx context.Context, id string) error
+}

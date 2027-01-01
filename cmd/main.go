@@ -36,6 +36,7 @@ var (
 	blogCategoryService *services.BlogCategoryService
 	blogPostService     *services.BlogPostService
 	textFeedService     *services.TextFeedService
+	socialPostService   *services.SocialPostService
 	tagService          *services.TagService
 	taskService         *services.TaskService
 )
@@ -139,6 +140,7 @@ func main() {
 	blogCategoryService = services.NewBlogCategoryService(store)
 	blogPostService = services.NewBlogPostService(store)
 	textFeedService = services.NewTextFeedService(store)
+	socialPostService = services.NewSocialPostService(store)
 	tagService = services.NewTagService(store)
 	taskService = services.NewTaskService(store)
 	uploadService := services.NewUploadService(storageAdapter)
@@ -167,7 +169,7 @@ func main() {
 	}
 
 	InitRoutes(msgService, customerService, accountService, firebaseService,
-		blogCategoryService, blogPostService, textFeedService, tagService, taskService, uploadService,
+		blogCategoryService, blogPostService, textFeedService, socialPostService, tagService, taskService, uploadService,
 		rateLimiter, searchEngineService, noteService, quizService, flashcardService, drawingService, timetableService,
 		notificationService, notificationSettingService, chatService, aiChatService, zaloBotAdapter, authzAdapter)
 }
